@@ -1,0 +1,24 @@
+# SYNTHETIC mock data written by scripts/make_mock_data.py. Not a forecast.
+driver_id,name,constructor_id,quali_pace_pct,race_pace_pct,pace_sd_pct,overtaking,driver_dnf_prob,popularity
+ANT,Kimi Antonelli,MER,0.12,0.1,0.27,0.95,0.035,5.0
+RUS,George Russell,MER,0.2,0.22,0.27,0.95,0.03,3.0
+LEC,Charles Leclerc,FER,0.36,0.38,0.27,1.05,0.04,6.0
+HAM,Lewis Hamilton,FER,0.38,0.34,0.27,1.05,0.03,7.0
+NOR,Lando Norris,MCL,0.34,0.33,0.27,1.05,0.04,5.0
+PIA,Oscar Piastri,MCL,0.44,0.43,0.27,1.05,0.035,4.0
+VER,Max Verstappen,RBR,0.32,0.22,0.27,1.05,0.03,9.0
+HAD,Isack Hadjar,RBR,0.66,0.66,0.27,1.0,0.055,2.0
+LAW,Liam Lawson,VRB,1.1,1.02,0.27,1.2,0.045,1.5
+LIN,Arvid Lindblad,VRB,1.12,1.16,0.27,1.0,0.07,1.5
+GAS,Pierre Gasly,ALP,1.25,1.24,0.27,0.9,0.04,1.5
+COL,Franco Colapinto,ALP,1.52,1.48,0.27,1.0,0.06,3.0
+HUL,Nico Hülkenberg,AUD,1.38,1.36,0.27,1.05,0.045,1.5
+BOR,Gabriel Bortoleto,AUD,1.36,1.36,0.27,1.05,0.055,1.5
+BEA,Oliver Bearman,HAA,1.7,1.64,0.27,0.95,0.065,1.5
+CAM,Rafael Câmara,HAA,1.98,1.94,0.27,1.0,0.08,1.2
+SAI,Carlos Sainz,WIL,1.72,1.66,0.27,0.95,0.04,2.0
+ALB,Alexander Albon,WIL,1.88,1.86,0.27,0.9,0.055,1.5
+ALO,Fernando Alonso,AMR,2.2,2.1,0.27,1.0,0.045,4.0
+STR,Lance Stroll,AMR,2.62,2.5,0.27,1.1,0.07,0.8
+PER,Sergio Pérez,CAD,2.5,2.38,0.27,0.85,0.055,1.5
+BOT,Valtteri Bottas,CAD,2.66,2.54,0.27,1.0,0.05,1.2

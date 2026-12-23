@@ -1,0 +1,26 @@
+# SYNTHETIC mock data written by scripts/make_mock_data.py. Not a forecast.
+round,name,circuit,country,race_date,is_sprint,race_km,sprint_km,lap_km,overtaking,track_position,power_index,rain_prob,safety_car_prob,dnf_mult,pit_stops
+1,Bahrain Grand Prix,Sakhir,Bahrain,2027-03-14,True,290.0,100.0,5.412,1.15,0.8,0.2,0.01,0.35,0.9,1.9
+2,Saudi Arabian Grand Prix,Jeddah,Saudi Arabia,2027-03-21,False,290.0,100.0,6.174,0.95,1.0,0.5,0.01,0.65,1.1,1.1
+3,Australian Grand Prix,Melbourne,Australia,2027-04-04,True,290.0,100.0,5.278,1.0,1.05,0.1,0.25,0.6,1.2,1.3
+4,Japanese Grand Prix,Suzuka,Japan,2027-04-11,True,290.0,100.0,5.807,0.8,1.35,-0.4,0.3,0.4,0.9,1.3
+5,Chinese Grand Prix,Shanghai,China,2027-04-18,False,290.0,100.0,5.451,1.1,0.95,0.1,0.2,0.4,0.9,1.3
+6,Miami Grand Prix,Miami,United States,2027-05-02,False,290.0,100.0,5.412,1.05,0.95,0.3,0.25,0.5,1.0,1.2
+7,Canadian Grand Prix,Montreal,Canada,2027-05-23,True,290.0,100.0,4.361,1.05,0.85,0.5,0.35,0.6,1.2,1.5
+8,Monaco Grand Prix,Monaco,Monaco,2027-06-06,True,260.0,100.0,3.337,0.3,2.6,-0.9,0.2,0.55,1.2,1.3
+9,Portuguese Grand Prix,Portimao,Portugal,2027-06-20,False,290.0,100.0,4.653,1.0,1.05,-0.1,0.1,0.4,0.9,1.4
+10,British Grand Prix,Silverstone,United Kingdom,2027-07-04,True,290.0,100.0,5.891,1.05,0.95,-0.2,0.3,0.5,1.0,1.6
+11,Austrian Grand Prix,Spielberg,Austria,2027-07-11,False,290.0,100.0,4.326,1.1,0.95,0.4,0.25,0.4,0.9,1.9
+12,Belgian Grand Prix,Spa-Francorchamps,Belgium,2027-07-25,False,290.0,100.0,7.004,1.15,0.8,0.4,0.4,0.45,0.9,1.4
+13,Hungarian Grand Prix,Budapest,Hungary,2027-08-01,False,290.0,100.0,4.381,0.85,1.35,-0.7,0.25,0.3,0.8,1.9
+14,Italian Grand Prix,Monza,Italy,2027-09-05,True,290.0,100.0,5.793,1.15,0.8,1.0,0.15,0.45,0.9,1.3
+15,Spanish Grand Prix,Madrid,Spain,2027-09-12,False,290.0,100.0,5.416,0.65,1.6,0.0,0.1,0.55,1.1,1.2
+16,Azerbaijan Grand Prix,Baku,Azerbaijan,2027-09-26,False,290.0,100.0,6.003,0.95,0.8,0.6,0.05,0.65,1.3,1.3
+17,Turkish Grand Prix,Istanbul,Türkiye,2027-10-03,False,290.0,100.0,5.338,1.1,0.9,-0.1,0.35,0.4,0.9,1.6
+18,Singapore Grand Prix,Singapore,Singapore,2027-10-10,False,290.0,100.0,4.927,0.6,1.6,-0.7,0.35,0.7,1.2,1.2
+19,United States Grand Prix,Austin,United States,2027-10-24,False,290.0,100.0,5.513,0.85,1.0,0.0,0.15,0.4,0.9,1.5
+20,Mexico City Grand Prix,Mexico City,Mexico,2027-10-31,False,290.0,100.0,4.304,0.85,0.85,0.5,0.15,0.45,1.1,1.5
+21,São Paulo Grand Prix,São Paulo,Brazil,2027-11-07,True,290.0,100.0,4.309,1.15,0.75,0.1,0.45,0.6,1.2,1.6
+22,Las Vegas Grand Prix,Las Vegas,United States,2027-11-20,False,290.0,100.0,6.201,1.6,0.65,0.8,0.05,0.5,1.1,1.3
+23,Qatar Grand Prix,Lusail,Qatar,2027-12-05,True,290.0,100.0,5.419,0.7,1.35,-0.3,0.02,0.45,0.9,1.8
+24,Abu Dhabi Grand Prix,Yas Marina,United Arab Emirates,2027-12-12,True,290.0,100.0,5.281,0.85,1.1,0.1,0.01,0.35,0.8,1.3

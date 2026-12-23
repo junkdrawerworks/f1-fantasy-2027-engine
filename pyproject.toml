@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "f1-fantasy-2027-engine"
+version = "1.0.0"
+description = "Simulate, optimise and track an F1 Fantasy team through the 2027 season"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "altair>=5.5",
+    "fastf1>=3.6",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pyarrow>=17",
+    "pyyaml>=6",
+    "scipy>=1.13",
+    "streamlit>=1.50",
+]
+
+[project.optional-dependencies]
+dev = ["mypy>=1.13", "pandas-stubs", "pytest>=8", "ruff>=0.8", "types-PyYAML"]
+
+[tool.setuptools]
+packages = ["engine", "data", "simulator", "optimizer", "state", "dashboard", "scripts"]
+
+[tool.setuptools.package-data]
+data = ["mock/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "C4", "SIM", "RUF"]
+ignore = [
+    "C408", "SIM108", "RUF046",  # style we do not follow
+    "E501",  # the formatter wraps code; long strings are left alone
+    "RUF001", "RUF002", "RUF003",  # Greek letters in labels are meant
+]
+
+[tool.mypy]
+ignore_missing_imports = true
+check_untyped_defs = true
+files = ["engine", "data", "simulator", "optimizer", "state", "dashboard", "scripts"]
+exclude = ["dashboard/app\\.py"]  # Streamlit widgets type poorly; tests run the page instead

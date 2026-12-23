@@ -1,0 +1,13 @@
+# SYNTHETIC mock data written by scripts/make_mock_data.py. Not a forecast.
+constructor_id,name,mech_dnf_prob,pit_median_s,pit_sigma,pit_slow_prob,power_affinity_pct
+MER,Mercedes,0.05,2.46,0.075,0.13,0.05
+FER,Ferrari,0.06,2.42,0.08,0.12,-0.06
+MCL,McLaren,0.09,2.52,0.09,0.2,0.02
+RBR,Red Bull Racing,0.09,2.5,0.07,0.13,0.03
+VRB,Racing Bulls,0.09,2.44,0.085,0.13,0.0
+ALP,Alpine,0.08,2.7,0.09,0.14,0.06
+AUD,Audi,0.11,2.46,0.085,0.13,-0.05
+HAA,Haas F1 Team,0.09,3.1,0.1,0.2,0.0
+WIL,Williams,0.12,2.66,0.1,0.2,0.08
+AMR,Aston Martin,0.2,2.62,0.09,0.2,-0.08
+CAD,Cadillac,0.19,3.25,0.11,0.24,0.0

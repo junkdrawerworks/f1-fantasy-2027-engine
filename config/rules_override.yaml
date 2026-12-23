@@ -1,0 +1,6 @@
+# Put 2027 rule changes here when F1 publishes them. Keys are the fields of
+# engine/rules.py:Rules. Anything left out keeps its 2026 value. For example:
+#
+# cost_cap: 105.0
+# sprint_nc: -10
+# pit_tiers: [[2.0, 20], [2.2, 10], [2.5, 5], [3.0, 2]]

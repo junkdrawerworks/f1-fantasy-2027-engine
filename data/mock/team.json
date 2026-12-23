@@ -1,0 +1,45 @@
+{
+  "season": 2027,
+  "round": 4,
+  "holdings": [
+    {
+      "asset_id": "HAM",
+      "purchase_price": 19.3,
+      "purchase_round": 1
+    },
+    {
+      "asset_id": "LAW",
+      "purchase_price": 12.5,
+      "purchase_round": 1
+    },
+    {
+      "asset_id": "LIN",
+      "purchase_price": 9.6,
+      "purchase_round": 1
+    },
+    {
+      "asset_id": "GAS",
+      "purchase_price": 10.2,
+      "purchase_round": 1
+    },
+    {
+      "asset_id": "PER",
+      "purchase_price": 7.7,
+      "purchase_round": 1
+    },
+    {
+      "asset_id": "MCL",
+      "purchase_price": 24.3,
+      "purchase_round": 1
+    },
+    {
+      "asset_id": "VRB",
+      "purchase_price": 13.2,
+      "purchase_round": 1
+    }
+  ],
+  "bank": 3.2,
+  "free_transfers": 2,
+  "first_race": false,
+  "chips_used": {}
+}
