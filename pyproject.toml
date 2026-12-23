@@ -8,6 +8,8 @@ version = "1.0.0"
 description = "Simulate, optimise and track an F1 Fantasy team through the 2027 season"
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "altair>=5.5",
     "fastf1>=3.6",

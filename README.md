@@ -149,3 +149,7 @@ Where the rules leave room for doubt:
 - Final Fix is recorded and valued as one swap that counts for that race only.
 
 This is an unofficial project, not associated with Formula 1 or the official game.
+
+## Licence
+
+[MIT](LICENSE).
