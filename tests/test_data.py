@@ -275,8 +275,8 @@ def feed_answers(season="2027"):
     }
 
 
-def test_official_feed(tmp_path):
-    table = OfficialFeed(ParquetCache(tmp_path), FakeHttp(feed_answers())).round(2027, 3).set_index("asset_id")
+def test_official_feed():
+    table = OfficialFeed.parse(feed_answers()["drivers/3_en.json"], 3).set_index("asset_id")
     assert list(table.index) == ["VER", "FER"]
     ver = table.loc["VER"]
     assert (ver.price, ver.points, ver.quali_points, ver.sprint_points, ver.race_points) == (27.9, 31, 9, 4, 18)

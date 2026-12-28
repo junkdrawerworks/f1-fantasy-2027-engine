@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,11 +21,14 @@ import streamlit as st  # noqa: E402
 
 from dashboard import logic  # noqa: E402
 from data.dataset import MOCK_DIR, SEASON_DIR, Dataset, load_dataset  # noqa: E402
+from data.history import qualifying  # noqa: E402
 from data.http import FetchError  # noqa: E402
 from data.ingest import import_prices, init  # noqa: E402
+from data.openf1_client import OpenF1Client  # noqa: E402
 from data.schemas import SchemaError  # noqa: E402
 from engine.pipeline import Engine, Settings  # noqa: E402
 from engine.transfers import CHIP_NAMES, CHIPS, FINAL_FIX, LIMITLESS, TRIPLE  # noqa: E402
+from optimizer.final_fix import FinalFix  # noqa: E402
 from optimizer.milp import Infeasible  # noqa: E402
 from optimizer.season import ChipSchedule, Outlook  # noqa: E402
 from simulator.field import Overrides  # noqa: E402
@@ -146,7 +150,10 @@ def page_team(data: Dataset, store: TeamStore, team: TeamState | None) -> None:
             f"Empty team with ${team.bank:.0f}M to spend. Work out transfers to get a line-up, or enter your own below."
         )
     else:
-        prices = data.prices_for(team.round)
+        prices = get_engine(data_key()).prices(team)
+        gone = [a for a in team.lineup if a not in data.assets]
+        if gone:
+            st.warning(f"No longer on sale, so you need a replacement: {', '.join(gone)}")
         a, b, c, d = st.columns(4)
         a.metric(
             "Sells for", f"${team.sell_value(prices):.1f}M", f"{sum(team.profit(prices).values()):+.1f} since bought"
@@ -414,10 +421,12 @@ def page_transfers(data: Dataset, store: TeamStore, team: TeamState, s: Settings
             st.caption(
                 "Points over the horizon against the best plan above. Plan the season to see whether a later round is better."
             )
-    commit_form(data, store, team, rec, engine)
+    commit_form(data, store, team, rec, engine, s, o)
 
 
-def commit_form(data: Dataset, store: TeamStore, team: TeamState, rec, engine: Engine) -> None:
+def commit_form(
+    data: Dataset, store: TeamStore, team: TeamState, rec, engine: Engine, s: Settings, o: Overrides
+) -> None:
     st.subheader("Commit")
     st.write(
         "Record what you did in the game. This moves the saved team on to the next round; you can undo it on the History page."
@@ -451,10 +460,18 @@ def commit_form(data: Dataset, store: TeamStore, team: TeamState, rec, engine: E
             "3x Boost", rest, rest.index(week.triple) if week.triple in rest else 0, format_func=data.names.get
         )
     if chip == FINAL_FIX:
-        out = c.selectbox("Final Fix out", lineup, format_func=data.names.get)
-        same = [x for x in data.assets if x not in lineup and (x in drivers) == (out in drivers)]
-        swap = (out, c.selectbox("Final Fix in", same, format_func=data.names.get))
-    prices = data.prices_for(team.round)
+        if "fix_pick" in st.session_state:  # the best swap just worked out
+            st.session_state["fix_out"], st.session_state["fix_in"] = st.session_state.pop("fix_pick")
+        others = [d for d in drivers if d not in lineup]
+        for name, choices in (("fix_out", mine), ("fix_in", others)):
+            if st.session_state.get(name) not in choices:
+                st.session_state.pop(name, None)
+        swap = (
+            c.selectbox("Final Fix out", mine, format_func=data.names.get, key="fix_out"),
+            c.selectbox("Final Fix in", others, format_func=data.names.get, key="fix_in"),
+        )
+        final_fix_form(data, team, engine, tuple(lineup), boost, s, o)
+    prices = engine.prices(team)
     expected = (
         week.expected_points if set(lineup) == set(start) and boost == week.boost and chip == planned_chip else None
     )
@@ -476,6 +493,62 @@ def commit_form(data: Dataset, store: TeamStore, team: TeamState, rec, engine: E
         st.session_state.pop("rec", None)
         st.session_state.pop("season", None)
         st.rerun()
+
+
+def final_fix_form(
+    data: Dataset, team: TeamState, engine: Engine, lineup: tuple[str, ...], boost: str, s: Settings, o: Overrides
+) -> None:
+    """Final Fix is played after qualifying, so it is decided on the real grid."""
+    key = f"grid_{team.round}"
+    st.write("Final Fix is played between qualifying and the Grand Prix. Once the grid is known, compare the swaps.")
+    if st.button("Fetch the grid from OpenF1"):
+        try:
+            date = str(data.calendar.set_index("round")["race_date"][team.round])
+            slots, gaps = qualifying(OpenF1Client(), team.season, date)
+            st.session_state[key] = ", ".join(sorted(slots, key=lambda d: slots[d]))
+            st.session_state[f"{key}_gaps"] = gaps
+        except FetchError as exc:
+            st.error(str(exc))
+    text = st.text_area("Starting grid, first to last", key=key, placeholder="VER, NOR, LEC, ...")
+    if st.button("Compare swaps"):
+        verdict = compare_swaps(data, team, engine, lineup, boost, text, s, o)
+        if verdict:
+            st.session_state["fix"] = ((team.round, lineup, boost, text), verdict)
+            if verdict.swaps:
+                st.session_state["fix_pick"] = (verdict.swaps[0].out, verdict.swaps[0].into)
+            st.rerun()
+    asked, verdict = st.session_state.get("fix", (None, None))
+    if verdict is None or asked != (team.round, lineup, boost, text):
+        return
+    (st.success if verdict.play else st.info)(verdict.text)
+    st.dataframe(
+        logic.swaps_table(verdict),
+        hide_index=True,
+        width="content",
+        column_config={"Gain": SIGNED, "Better": PERCENT, "Bank": ONE},
+    )
+
+
+def compare_swaps(
+    data: Dataset, team: TeamState, engine: Engine, lineup: tuple[str, ...], boost: str, text: str,
+    s: Settings, o: Overrides,
+) -> FinalFix | None:  # fmt: skip
+    key = f"grid_{team.round}"
+    prices = engine.prices(team)
+    spent = sum(prices[a] for a in lineup)
+    locked = replace(
+        team,
+        holdings=tuple(Holding(a, prices[a], team.round) for a in lineup),
+        bank=round(team.budget(prices) - spent if team.lineup else team.bank - spent, 1),
+    )
+    gaps = st.session_state.get(f"{key}_gaps", {})
+    try:
+        with st.spinner("Simulating the race from this grid, and the rounds after it"):
+            grid = logic.read_grid(text, data.drivers["driver_id"].tolist())
+            return engine.final_fix(locked, boost, replace(o, known_grid=grid, quali_gap_pct=gaps), s)
+    except ValueError as exc:
+        st.error(str(exc))
+        return None
 
 
 def page_forecast(data: Dataset, team: TeamState | None, round_: int, s: Settings, o: Overrides) -> None:

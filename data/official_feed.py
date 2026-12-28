@@ -10,6 +10,7 @@ from __future__ import annotations
 import pandas as pd
 
 from data.cache import ParquetCache
+from data.feed_check import problems
 from data.http import FetchError, JsonClient
 
 BASE_URL = "https://fantasy.formula1.com/feeds"
@@ -35,7 +36,8 @@ class OfficialFeed:
             refresh=refresh,
         )
 
-    def _download(self, season: int, number: int) -> dict:
+    def raw(self, season: int, number: int) -> dict:
+        """The feed as it is served, unchecked and uncached."""
         # The feed address carries no season, so make sure it is serving the one asked for.
         schedule = self.http.get("v2/schedule/raceday_en.json")
         served = {str(f.get("Season")) for f in (schedule or {}).get("Data", {}).get("fixtures", [])}
@@ -44,6 +46,16 @@ class OfficialFeed:
         payload = self.http.get(f"drivers/{number}_en.json")
         if not payload:
             raise FetchError(f"The official feed has no round {number}")
+        return payload
+
+    def _download(self, season: int, number: int) -> dict:
+        payload = self.raw(season, number)
+        wrong = problems(payload, CONSTRUCTOR_IDS)
+        if wrong:
+            raise FetchError(
+                f"The official feed for round {number} has changed and was not used: {'; '.join(wrong)}. "
+                "Import prices from a CSV instead."
+            )
         return payload
 
     @staticmethod
@@ -63,11 +75,14 @@ class OfficialFeed:
                     "asset_id": item["DriverTLA"] if is_driver else CONSTRUCTOR_IDS.get(name, name),
                     "name": name,
                     "kind": "driver" if is_driver else "constructor",
-                    "team": item["TeamName"] or name,
+                    "team_name": item["TeamName"] or name,
+                    "team": CONSTRUCTOR_IDS.get(item["TeamName"] or name, item["TeamName"] or name),
                     "price": float(item["Value"]),
                     "previous_price": float(item["OldPlayerValue"]),
                     "points": float(item["GamedayPoints"] or 0),
                     "points_no_negative": float(item["NoNegativePoints"] or 0),
+                    "picked_pct": float(item.get("SelectedPercentage") or 0),
+                    "boosted_pct": float(item.get("CaptainSelectedPercentage") or 0),
                     # The feed labels the Sprint itself "Sprint Qualifying".
                     "quali_points": _session(sessions, "Qualifying"),
                     "sprint_points": _session(sessions, "Sprint Qualifying"),

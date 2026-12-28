@@ -5,6 +5,8 @@ python -m data.ingest prices --round 5                         # from the offici
 python -m data.ingest import-prices my_prices.csv              # or from your own CSV
 python -m data.ingest import-testing my_testing.csv
 python -m data.ingest practice --location Suzuka --session "Practice 2"
+python -m data.ingest results                                  # every race so far, to learn pace
+python -m data.ingest check-feed --round 5                     # has the official feed changed?
 python -m data.ingest schedule                                 # check the calendar
 """
 
@@ -86,16 +88,58 @@ def fetch_prices(season: int, number: int) -> None:
     _need_season()
     feed, frames = OfficialFeed(), []
     for r in range(max(1, number - 2), number + 1):
-        table = feed.round(season, r, refresh=True)[["round", "asset_id", "price", "points"]]
+        table = feed.round(season, r, refresh=True)[["round", "asset_id", "price", "points", "team"]]
         frames.append(table if r < number else table.assign(points=None))
     target = SEASON_DIR / "prices.csv"
-    known = set(load_dataset(SEASON_DIR).assets)
+    data = load_dataset(SEASON_DIR)
+    known = set(data.assets)
     new = pd.concat(frames, ignore_index=True)
     strangers = sorted(set(new["asset_id"]) - known)
     if strangers:
         print(f"Skipped (not in drivers.csv / constructors.csv): {', '.join(strangers)}")
     _write_checked(merge_prices(new[new["asset_id"].isin(known)], target), target)
+    for driver, was, now in moved_seats(data.drivers, frames[-1]):
+        print(f"{driver} is now with {now}, not {was}: change constructor_id in drivers.csv")
     print(f"{target}: prices for round {number}, points up to round {number - 1}")
+
+
+def moved_seats(drivers: pd.DataFrame, listed: pd.DataFrame) -> list[tuple[str, str, str]]:
+    """Drivers the price list has in another team than ``drivers.csv``: (driver, old, new)."""
+    now = dict(zip(listed["asset_id"], listed["team"], strict=True))
+    pairs = zip(drivers["driver_id"], drivers["constructor_id"], strict=True)
+    return [(d, c, now[d]) for d, c in pairs if d in now and now[d] != c]
+
+
+def fetch_results(season: int) -> None:
+    """Results, pace gaps and pit stops of every race run so far, from OpenF1."""
+    from data.history import fetch
+
+    _need_season()
+    history = fetch(season, game=False)
+    _write_checked(history.results, SEASON_DIR / "results.csv")
+    _write_checked(history.stops, SEASON_DIR / "stops.csv")
+    known = set(load_dataset(SEASON_DIR).assets)
+    strangers = sorted((set(history.results["driver_id"]) | set(history.results["team"])) - known)
+    if strangers:
+        print(f"Not in drivers.csv / constructors.csv, so only used to judge their team: {', '.join(strangers)}")
+    print(f"{SEASON_DIR}: {history.results['round'].max()} rounds. Forecasts now learn from them.")
+
+
+def check_feed(season: int, number: int) -> None:
+    from data.feed_check import news, problems
+    from data.official_feed import CONSTRUCTOR_IDS, OfficialFeed
+
+    payload = OfficialFeed().raw(season, number)
+    wrong, new = problems(payload, CONSTRUCTOR_IDS), news(payload)
+    for line in wrong:
+        print(f"PROBLEM  {line}")
+    for line in new:
+        print(f"note     {line}")
+    if wrong:
+        raise SystemExit(
+            "Prices from this feed would be refused. Use import-prices until data/official_feed.py is fixed."
+        )
+    print(f"The feed for round {number} can be read" + (" as it was in 2026." if not new else "."))
 
 
 def fetch_practice(season: int, location: str, session: str) -> None:
@@ -136,6 +180,8 @@ def main() -> None:
     practice = sub.add_parser("practice")
     practice.add_argument("--location", required=True)
     practice.add_argument("--session", default="Practice 2")
+    sub.add_parser("results")
+    sub.add_parser("check-feed").add_argument("--round", type=int, required=True)
     sub.add_parser("schedule")
     args = parser.parse_args()
     try:
@@ -150,6 +196,10 @@ def main() -> None:
                 import_testing(args.path)
             case "practice":
                 fetch_practice(args.season, args.location, args.session)
+            case "results":
+                fetch_results(args.season)
+            case "check-feed":
+                check_feed(args.season, args.round)
             case "schedule":
                 check_schedule(args.season)
     except (FetchError, SchemaError) as exc:

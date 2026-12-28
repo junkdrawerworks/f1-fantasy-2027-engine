@@ -156,8 +156,8 @@ def apply_transfers(
         raise StateError("Name the swap if, and only if, you play Final Fix")
     if final_fix is not None:
         out, into = final_fix
-        if out not in lineup or into in lineup or (out in drivers) != (into in drivers):
-            raise StateError("Final Fix swaps one asset you hold for one of the same kind you do not")
+        if out not in lineup or into in lineup or not {out, into} <= drivers:
+            raise StateError("Final Fix swaps one driver you hold for one you do not")
         if prices[into] > prices[out] + cash + 1e-9:
             raise StateError("Not enough budget for that Final Fix")
         scoring = tuple(into if a == out else a for a in lineup)

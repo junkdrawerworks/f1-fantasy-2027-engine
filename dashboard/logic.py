@@ -9,6 +9,7 @@ from data.dataset import Dataset
 from engine.pricing import points_needed
 from engine.rules import Rules
 from engine.transfers import CHIP_NAMES
+from optimizer.final_fix import FinalFix
 from optimizer.recommend import Recommendation
 from optimizer.season import ChipSchedule, Outlook
 from simulator.field import BACK_OF_GRID, PIT_LANE, Overrides
@@ -83,6 +84,29 @@ def read_weekend(
         long_run_pct=long,
         practice_weight=practice_weight,
         inactive=frozenset(inactive),
+    )
+
+
+def read_grid(text: str, drivers: list[str]) -> dict[str, int]:
+    """``"VER, NOR, ..."`` as driver -> slot. Every driver has to be there, once."""
+    order = [part.strip().upper() for part in text.replace("\n", ",").split(",") if part.strip()]
+    unknown, missing = [d for d in order if d not in drivers], [d for d in drivers if d not in order]
+    if unknown or missing or len(set(order)) != len(order):
+        found = [f"not a driver: {', '.join(unknown)}"] if unknown else []
+        found += [f"missing: {', '.join(missing)}"] if missing else []
+        raise ValueError(
+            f"The grid needs all {len(drivers)} drivers once each. {'; '.join(found) or 'One is repeated'}"
+        )
+    return {d: i for i, d in enumerate(order, 1)}
+
+
+def swaps_table(fix: FinalFix, top: int = 8) -> pd.DataFrame:
+    return pd.DataFrame(
+        [
+            {"Out": s.out, "In": s.into, "Gain": s.gain, "Better": 100 * s.p_better, "Bank": s.bank_after}
+            for s in fix.swaps[:top]
+        ],
+        columns=["Out", "In", "Gain", "Better", "Bank"],
     )
 
 
@@ -208,7 +232,7 @@ def team_table(data: Dataset, team: TeamState, prices: dict[str, float]) -> pd.D
         [
             {
                 "Asset": h.asset_id,
-                "Name": data.names[h.asset_id],
+                "Name": data.names.get(h.asset_id, h.asset_id),
                 "Bought in round": h.purchase_round,
                 "Purchase $M": h.purchase_price,
                 "Sells for $M": prices[h.asset_id],

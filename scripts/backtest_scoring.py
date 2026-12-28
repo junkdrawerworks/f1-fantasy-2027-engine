@@ -33,7 +33,7 @@ class Check:
 def check_round(number: int, keys: dict[str, int], official: pd.DataFrame, api: OpenF1Client) -> list[Check]:
     rules = load_rules()
     feed = official.set_index("asset_id")
-    team = feed["team"]
+    team = feed["team_name"]
     out = []
 
     quali = api.results(keys["Qualifying"]).dropna(subset=["driver_id"]).set_index("driver_id")

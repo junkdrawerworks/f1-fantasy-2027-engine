@@ -25,7 +25,7 @@ dependencies = [
 dev = ["mypy>=1.13", "pandas-stubs", "pytest>=8", "ruff>=0.8", "types-PyYAML"]
 
 [tool.setuptools]
-packages = ["engine", "data", "simulator", "optimizer", "state", "dashboard", "scripts"]
+packages = ["engine", "data", "simulator", "optimizer", "state", "dashboard", "scripts", "modeling", "backtest"]
 
 [tool.setuptools.package-data]
 data = ["mock/*"]
@@ -49,5 +49,5 @@ ignore = [
 [tool.mypy]
 ignore_missing_imports = true
 check_untyped_defs = true
-files = ["engine", "data", "simulator", "optimizer", "state", "dashboard", "scripts"]
+files = ["engine", "data", "simulator", "optimizer", "state", "dashboard", "scripts", "modeling", "backtest"]
 exclude = ["dashboard/app\\.py"]  # Streamlit widgets type poorly; tests run the page instead

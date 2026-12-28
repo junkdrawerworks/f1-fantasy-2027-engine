@@ -119,34 +119,33 @@ class Outlook:
         return float((points[:, drivers].max(1) - points[:, self.assets.index(boost)]).mean())
 
     def final_fix_gain(self, week: int, lineup, boost: str, bank: float) -> float:
-        """Value of one swap made once the grid is known, for the Grand Prix only.
+        """Value of one driver swap made once the grid is known, for the Grand Prix only."""
+        return float(self.final_fix_draws(week, lineup, boost, bank).mean())
 
-        Expected race points given the grid are read off the simulations themselves: a
-        driver's from their own starting slot, a constructor's from the sum of its two.
+    def final_fix_draws(self, week: int, lineup, boost: str, bank: float) -> np.ndarray:
+        """``(N,)``: what the best swap is expected to gain, for each simulated grid.
+
+        Expected race points given the grid are read off the simulations themselves, from
+        each driver's own starting slot.
         """
         weekend = self.weekends[week]
         after_grid = _race_points_given_grid(weekend)
         price = self.price[week]
-        held = self.indices(lineup)
-        out = [i for i in range(len(self.assets)) if i not in held]
-        weight = np.ones(len(self.assets))
-        weight[self.assets.index(boost)] = 2.0
+        held = [i for i in self.indices(lineup) if i < self.n_drivers]
         best = np.zeros(len(after_grid))
         for i in held:
-            same_kind = [
-                j for j in out if (j < self.n_drivers) == (i < self.n_drivers) and price[j] <= price[i] + bank + 1e-9
-            ]
-            if same_kind:
-                arrive = after_grid[:, same_kind].max(1)
-                best = np.maximum(best, weight[i] * (arrive - after_grid[:, i]))
-        return float(best.mean())
+            can_pay = [j for j in range(self.n_drivers) if j not in held and price[j] <= price[i] + bank + 1e-9]
+            if can_pay:
+                times = 2.0 if self.assets[i] == boost else 1.0
+                best = np.maximum(best, times * (after_grid[:, can_pay].max(1) - after_grid[:, i]))
+        return best
 
 
 def _race_points_given_grid(weekend: WeekendResult, bins: int = 12) -> np.ndarray:
     n_d = weekend.grid.shape[1]
-    out = np.empty_like(weekend.race_points)
-    for a in range(weekend.race_points.shape[1]):
-        key = weekend.grid[:, a] if a < n_d else weekend.grid[:, weekend.pairs[a - n_d]].sum(1)
+    out = np.empty_like(weekend.race_points[:, :n_d])
+    for a in range(n_d):
+        key = weekend.grid[:, a]
         slot = np.digitize(key, np.quantile(key, np.linspace(0, 1, bins + 1)[1:-1]))
         count = np.bincount(slot, minlength=bins)
         mean = np.bincount(slot, weekend.race_points[:, a], minlength=bins) / np.maximum(count, 1)
@@ -223,6 +222,7 @@ def schedule_chips(
     first_race: bool,
     available: tuple[str, ...],
     window: int = 3,
+    departed: int = 0,
     progress: Progress | None = None,
 ) -> ChipSchedule:
     """Place each remaining chip in the season, at most one a round.
@@ -234,7 +234,7 @@ def schedule_chips(
        place, so the total includes how the chips interact.
     """
     n_weeks = len(outlook.rounds)
-    state = dict(lineup=lineup, bank=bank, free_transfers=free_transfers, first_race=first_race)
+    state = dict(lineup=lineup, bank=bank, free_transfers=free_transfers, first_race=first_race, departed=departed)
     value_per_m = budget_value(outlook, budget=100.0, rounds_left=1)
     walk = partial(rolling_plan, outlook, state, window=window, value_per_m=value_per_m)
     windows: list[Plan] = []

@@ -70,6 +70,9 @@ class Field:
     def with_pace(self, quali: np.ndarray, race: np.ndarray, sd: np.ndarray) -> Field:
         return replace(self, quali_pace=quali, race_pace=race, pace_sd=sd)
 
+    def replace(self, **changes: Any) -> Field:
+        return replace(self, **changes)
+
 
 @dataclass(frozen=True)
 class Race:
@@ -130,6 +133,10 @@ class Overrides:
     long_run_pct: dict[str, float] = field(default_factory=dict)
     #: how far to trust practice over the season-long pace, 0..1
     practice_weight: float = 0.5
+    #: driver -> starting slot, once qualifying is over. Give it for every car.
+    known_grid: dict[str, int] = field(default_factory=dict)
+    #: driver -> gap to the quickest car in this weekend's qualifying, in % of lap time
+    quali_gap_pct: dict[str, float] = field(default_factory=dict)
     #: drivers not taking part (they still collect the not-classified penalties)
     inactive: frozenset[str] = frozenset()
 

@@ -30,7 +30,7 @@ from engine.scoring import (
     total_no_negative,
 )
 from simulator.field import PIT_LANE, Field, Overrides, Race
-from simulator.pace import blend_practice
+from simulator.pace import blend_practice, learn_from_qualifying
 
 REFERENCE_KM = 305.0  # the distance retirement probabilities are quoted for
 
@@ -124,7 +124,7 @@ def simulate_weekend(
     overrides = overrides or Overrides()
     _check_ids(cars, overrides)
     race = overrides.apply(race)
-    cars = blend_practice(cars, overrides)
+    cars = learn_from_qualifying(blend_practice(cars, overrides), overrides, params.session_sd)
     # Same seed and round -> same luck, so two scenarios differ only by what you changed.
     rng = np.random.default_rng([seed, race.round])
     n_d, pairs = len(cars.drivers), cars.pairs
@@ -200,7 +200,7 @@ class _Run:
 
 
 def _check_ids(cars: Field, o: Overrides) -> None:
-    named = {*o.grid_penalties, *o.short_run_pct, *o.long_run_pct, *o.inactive}
+    named = {*o.grid_penalties, *o.short_run_pct, *o.long_run_pct, *o.known_grid, *o.quali_gap_pct, *o.inactive}
     unknown = named - set(cars.drivers)
     if unknown:
         raise ValueError(f"Unknown driver(s) in overrides: {', '.join(sorted(unknown))}")
@@ -241,6 +241,11 @@ def _qualifying(pace, wet, absent, rules: Rules, p: SimParams, rng) -> _Quali:
 
 
 def _apply_penalties(position, cars: Field, o: Overrides) -> np.ndarray:
+    if o.known_grid:
+        missing = set(cars.drivers) - set(o.known_grid)
+        if missing:
+            raise ValueError(f"The grid is missing {', '.join(sorted(missing))}")
+        return np.broadcast_to(rank(np.array([float(o.known_grid[d]) for d in cars.drivers])), position.shape)
     if not o.grid_penalties:
         return position
     key = position.astype(float).copy()

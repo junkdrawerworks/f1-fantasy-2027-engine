@@ -81,6 +81,9 @@ PRICES = Schema(
         "asset_id": Column("str"),
         "price": Column("float", 1, 60),
         "points": Column("float", -200, 400, optional=True),
+        #: Who a driver raced for (constructor id). After a mid-season move the game sells the
+        #: driver as a new asset, so points from the old seat do not count towards the new price.
+        "team": Column("str", optional=True),
     },
     ("round", "asset_id"),
 )
@@ -95,6 +98,46 @@ TESTING = Schema(
         "long_run_gap_s": Column("float", 0, 20, optional=True),
     },
     ("driver_id", "session"),
+)
+#: What happened, a row per driver per round (``python -m data.ingest results``). Gaps are % of
+#: lap time to the quickest car, from :mod:`modeling.observations`.
+RESULTS = Schema(
+    {
+        "round": Column("int", 1, 30),
+        "driver_id": Column("str"),
+        "team": Column("str"),  # constructor id: who they drove for that day
+        "quali_position": Column("float", 1, 30, optional=True),
+        "grid": Column("float", 1, 30, optional=True),
+        "finish": Column("float", 1, 30, optional=True),  # blank if not classified
+        "started": Column("bool"),
+        "quali_gap_pct": Column("float", 0, 50, optional=True),
+        "race_gap_pct": Column("float", 0, 50, optional=True),
+    },
+    ("round", "driver_id"),
+)
+STOPS = Schema(
+    {
+        "round": Column("int", 1, 30),
+        "team": Column("str"),
+        "driver_id": Column("str"),
+        "stop_s": Column("float", 0, 3600),
+    },
+    (),
+)
+#: The official game, a row per asset per round it was on sale.
+GAME = Schema(
+    {
+        "round": Column("int", 1, 30),
+        "asset_id": Column("str"),
+        "team": Column("str"),  # constructor id; the asset itself for constructors
+        "price": Column("float", 1, 60),
+        "points": Column("float", -200, 400, optional=True),
+        "points_no_negative": Column("float", -200, 400, optional=True),
+        "race_points": Column("float", -200, 400, optional=True),
+        "picked_pct": Column("float", 0, 100, optional=True),  # of all players' teams
+        "boosted_pct": Column("float", 0, 100, optional=True),
+    },
+    ("round", "asset_id"),
 )
 SCHEMAS = {
     "drivers": DRIVERS,
@@ -113,7 +156,7 @@ def validate(frame: pd.DataFrame, schema: Schema, name: str) -> pd.DataFrame:
     for col, spec in schema.columns.items():
         if col not in frame:
             if spec.optional:
-                out[col] = pd.Series(float("nan"), index=frame.index)
+                out[col] = pd.Series("" if spec.kind == "str" else float("nan"), index=frame.index)
                 continue
             raise SchemaError(f"{name}: column {col!r} is missing")
         raw = frame[col]
@@ -121,7 +164,7 @@ def validate(frame: pd.DataFrame, schema: Schema, name: str) -> pd.DataFrame:
         if blank.any() and not spec.optional:
             raise SchemaError(f"{name}: {col!r} is blank on line {_line(blank)}")
         if spec.kind == "str":
-            out[col] = raw.astype(str).str.strip()
+            out[col] = raw.astype(str).str.strip().mask(blank, "")
             continue
         if spec.kind == "bool":
             text = raw.astype(str).str.strip().str.lower().str.replace(r"\.0$", "", regex=True)
@@ -143,7 +186,7 @@ def validate(frame: pd.DataFrame, schema: Schema, name: str) -> pd.DataFrame:
             number = number.astype(int)
         out[col] = number
     result = pd.DataFrame(out)
-    twice = result.duplicated(list(schema.key))
+    twice = result.duplicated(list(schema.key)) if schema.key else pd.Series(False, index=result.index)
     if twice.any():
         raise SchemaError(f"{name}: duplicate {'/'.join(schema.key)} on line {_line(twice)}")
     return result.reset_index(drop=True)

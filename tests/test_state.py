@@ -101,8 +101,9 @@ def test_final_fix_counts_for_one_race_only(state):
     [
         (dict(chip=FINAL_FIX), "Name the swap"),
         (dict(final_fix=("D5", "D7")), "Name the swap"),
-        (dict(chip=FINAL_FIX, final_fix=("D5", "C3")), "same kind"),
-        (dict(chip=FINAL_FIX, final_fix=("D5", "D4")), "same kind"),
+        (dict(chip=FINAL_FIX, final_fix=("D5", "C3")), "one driver"),
+        (dict(chip=FINAL_FIX, final_fix=("D5", "D4")), "one driver"),
+        (dict(chip=FINAL_FIX, final_fix=("C1", "C3")), "one driver"),
         (dict(chip=FINAL_FIX, final_fix=("D5", "D10")), "Not enough budget"),
         (dict(boost="C1"), "2x Boost must go to a driver"),
         (dict(boost="D9"), "2x Boost must go to a driver"),

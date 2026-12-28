@@ -8,5 +8,6 @@ build/
 dist/
 # Yours, not the repo's
 data/cache/
+data/history/
 data/season/
 state/*.sqlite

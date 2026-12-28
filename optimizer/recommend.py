@@ -120,6 +120,7 @@ def recommend(
     schedule: ChipSchedule | None = None,
     locked: tuple[str, ...] = (),
     banned: tuple[str, ...] = (),
+    departed: int = 0,
     time_limit: float = 20.0,
 ) -> Recommendation:
     """Rank one plan per transfer count, each optimal over the horizon given that count.
@@ -139,6 +140,7 @@ def recommend(
         budget_value=lam,
         locked=locked,
         banned=banned,
+        departed=departed,
     )
     squad = outlook.rules.n_drivers + outlook.rules.n_constructors
     counts: list[int | None]

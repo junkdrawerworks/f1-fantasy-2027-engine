@@ -4,6 +4,7 @@ python -m engine.cli demo          # synthetic season, demo team, nothing saved
 python -m engine.cli xp            # this weekend's xP, variance and tail risk
 python -m engine.cli recommend     # ranked transfers for your saved team
 python -m engine.cli chips         # season-long chip plan for your saved team
+python -m engine.cli final-fix --boost VER    # after qualifying: is a swap worth the chip?
 """
 
 from __future__ import annotations
@@ -12,15 +13,20 @@ import argparse
 import contextlib
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from data.dataset import MOCK_DIR, load_dataset
+from data.history import qualifying
+from data.http import FetchError
+from data.openf1_client import OpenF1Client
 from data.schemas import SchemaError
 from engine.pipeline import Engine, Settings
 from engine.transfers import CHIP_NAMES
 from optimizer.recommend import Recommendation, chip_label
 from optimizer.season import ChipSchedule
-from state.team import DEFAULT_DB, TeamState, TeamStore, parse_state
+from simulator.field import Overrides
+from state.team import DEFAULT_DB, Holding, StateError, TeamState, TeamStore, check_lineup, parse_state
 
 
 @contextlib.contextmanager
@@ -73,14 +79,71 @@ def print_schedule(plan: ChipSchedule) -> None:
         )
 
 
+def final_fix(
+    engine: Engine,
+    team: TeamState,
+    boost: str | None,
+    grid: str | None,
+    lineup: str | None,
+    bank: float | None,
+    settings: Settings,
+) -> None:
+    drivers = engine.data.drivers["driver_id"].tolist()
+    if lineup:
+        prices = engine.prices(team)
+        names = _codes(lineup)
+        try:
+            check_lineup(engine.rules, names, drivers)
+        except StateError as exc:
+            raise SystemExit(str(exc)) from exc
+        spent = sum(prices[a] for a in names if a in prices)
+        team = replace(
+            team,
+            holdings=tuple(Holding(a, prices[a], team.round) for a in names),
+            bank=round(team.budget(prices) - spent, 1) if bank is None else bank,
+        )
+    elif bank is not None:
+        team = replace(team, bank=bank)
+    if boost not in team.lineup or boost not in drivers:
+        raise SystemExit(
+            "Say who has your 2x Boost, for example --boost " + next(a for a in team.lineup if a in drivers)
+        )
+    gaps: dict[str, float] = {}
+    if grid:
+        slots = {d: i for i, d in enumerate(_codes(grid), 1)}
+    else:
+        date = str(engine.data.calendar.set_index("round")["race_date"][team.round])
+        try:
+            slots, gaps = qualifying(OpenF1Client(), team.season, date)
+        except FetchError as exc:
+            raise SystemExit(f"{exc}\nYou can give the grid yourself with --grid") from exc
+        slots, gaps = ({k: v for k, v in d.items() if k in drivers} for d in (slots, gaps))  # type: ignore[assignment]
+    try:
+        verdict = engine.final_fix(team, boost, Overrides(known_grid=slots, quali_gap_pct=gaps), settings)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    print(f"\nFINAL FIX, round {team.round}\n{verdict.text}\n")
+    for s in verdict.swaps[:8]:
+        print(f"  {s.out} -> {s.into}  {s.gain:+6.1f}   better in {s.p_better:.0%}   bank ${s.bank_after:.1f}M")
+
+
+def _codes(text: str) -> list[str]:
+    return [part.strip().upper() for part in text.split(",") if part.strip()]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["demo", "xp", "recommend", "chips"])
+    parser.add_argument("command", choices=["demo", "xp", "recommend", "chips", "final-fix"])
     parser.add_argument("--data", type=Path, help="folder of season CSVs (default: data/season, else the mock)")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     parser.add_argument("--sims", type=int, default=10_000)
     parser.add_argument("--horizon", type=int, default=4)
     parser.add_argument("--round", type=int, help="for xp (default: your team's round)")
+    fix = parser.add_argument_group("final-fix")
+    fix.add_argument("--boost", help="who has your 2x Boost")
+    fix.add_argument("--grid", help="every driver in starting order, e.g. VER,NOR,... (default: ask OpenF1)")
+    fix.add_argument("--lineup", help="the team you locked in, e.g. VER,...,MCL (default: your saved team)")
+    fix.add_argument("--bank", type=float, help="what you had left after locking it in")
     args = parser.parse_args()
     demo = args.command == "demo"
     try:
@@ -108,6 +171,9 @@ def main() -> None:
         f"Round {team.round}, {len(engine.rounds_from(team.round))} to go. Team: {' '.join(team.lineup)}, "
         f"bank ${team.bank}M, {team.free_transfers} free transfers"
     )
+    if args.command == "final-fix":
+        final_fix(engine, team, args.boost, args.grid, args.lineup, args.bank, settings)
+        return
     with quiet_solver():
         weekends = engine.simulate(team.round, settings=settings)
         outlook = engine.outlook(team.round, weekends, settings)

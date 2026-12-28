@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from data.schemas import SCHEMAS, SchemaError, validate
+from data.schemas import RESULTS, SCHEMAS, STOPS, Schema, SchemaError, validate
 
 MOCK_DIR = Path(__file__).parent / "mock"
 SEASON_DIR = Path(__file__).parent / "season"  # your own files; not committed
+
+
+def _empty(schema: Schema) -> pd.DataFrame:
+    return pd.DataFrame(columns=list(schema.columns))
 
 
 @dataclass(frozen=True)
@@ -22,6 +26,8 @@ class Dataset:
     prices: pd.DataFrame
     testing: pd.DataFrame
     source: Path
+    results: pd.DataFrame = field(default_factory=lambda: _empty(RESULTS))  # this season so far
+    stops: pd.DataFrame = field(default_factory=lambda: _empty(STOPS))
 
     @property
     def is_mock(self) -> bool:
@@ -55,8 +61,23 @@ class Dataset:
     def points_history(self, before: int, window: int = 2) -> np.ndarray:
         """``(<=window, A)`` scores in the last rounds before ``before``, oldest first."""
         table = self.prices[(self.prices["round"] < before) & self.prices["points"].notna()]
+        if "team" in table:
+            now = self.drivers.set_index("driver_id")["constructor_id"]
+            seat, theirs = table["asset_id"].map(now), table["team"].fillna("")
+            table = table[seat.isna() | theirs.eq("") | theirs.eq(seat)]
         wide = table.pivot(index="round", columns="asset_id", values="points").sort_index()
-        return wide.reindex(columns=list(self.assets)).tail(window).to_numpy(float)
+        # The last rounds run, whether or not anyone here took part: a missed round is a gap.
+        rounds = sorted(
+            self.prices.loc[(self.prices["round"] < before) & self.prices["points"].notna(), "round"].unique()
+        )
+        return wide.reindex(index=rounds, columns=list(self.assets)).tail(window).to_numpy(float)
+
+    def last_price(self, asset: str, round_: int) -> float:
+        """What an asset sells for, even one that has left the grid."""
+        table = self.prices[(self.prices["asset_id"] == asset) & (self.prices["round"] <= round_)]
+        if table.empty:
+            raise SchemaError(f"prices: {asset} never had one")
+        return float(table.sort_values("round")["price"].iloc[-1])
 
 
 def load_dataset(folder: Path | str | None = None) -> Dataset:
@@ -78,9 +99,15 @@ def load_dataset(folder: Path | str | None = None) -> Dataset:
         frames["prices"],
         frames["testing_pace"],
         folder,
+        _optional(folder / "results.csv", RESULTS),
+        _optional(folder / "stops.csv", STOPS),
     )
     _cross_check(data)
     return data
+
+
+def _optional(path: Path, schema: Schema) -> pd.DataFrame:
+    return validate(pd.read_csv(path, comment="#"), schema, path.name) if path.exists() else _empty(schema)
 
 
 def _cross_check(d: Dataset) -> None:

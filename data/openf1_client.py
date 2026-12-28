@@ -6,6 +6,8 @@ hence the throttle; everything is cached to parquet, so a session is only fetche
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 
 from data.cache import ParquetCache
@@ -117,9 +119,18 @@ class OpenF1Client:
         raw = raw.assign(dsq=raw["dsq"].fillna(False).astype(bool) | struck)
         return raw[["driver_id", "position", "dnf", "dns", "dsq"]]
 
-    def starting_grid(self, qualifying_key: int) -> pd.DataFrame:
+    def qualifying_times(self, session_key: int, *, refresh: bool = False) -> pd.DataFrame:
+        """Best lap in each segment, in seconds: a row per driver, columns q1, q2, q3."""
+        raw = self._with_codes(self._table("session_result", session_key, refresh), session_key)
+        if raw.empty:
+            return pd.DataFrame(columns=["q1", "q2", "q3"], dtype=float)
+        rows = [re.findall(r"\d+\.?\d*|None|nan", str(text))[:3] for text in raw["duration"]]
+        times = [[float(t) if t[0].isdigit() else float("nan") for t in (*r, *["nan"] * 3)][:3] for r in rows]
+        return pd.DataFrame(times, index=pd.Index(raw["driver_id"]), columns=["q1", "q2", "q3"])
+
+    def starting_grid(self, qualifying_key: int, *, refresh: bool = False) -> pd.DataFrame:
         """The grid, which OpenF1 files under the *qualifying* session's key."""
-        raw = self._with_codes(self._table("starting_grid", qualifying_key), qualifying_key)
+        raw = self._with_codes(self._table("starting_grid", qualifying_key, refresh), qualifying_key)
         return raw[["driver_id", "position"]] if len(raw) else raw
 
     def weather(self, session_key: int) -> pd.DataFrame:

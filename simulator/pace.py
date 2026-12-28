@@ -68,6 +68,22 @@ def blend_practice(field: Field, overrides: Overrides) -> Field:
     return field.with_pace(out[0], out[1], sd)
 
 
+def learn_from_qualifying(field: Field, overrides: Overrides, session_sd: float) -> Field:
+    """This weekend's form, seen in qualifying, carries into the race.
+
+    A gap far outside what a car can do is a mistake or a crash, not pace, and is ignored.
+    """
+    if not overrides.quali_gap_pct:
+        return field
+    seen = np.array([overrides.quali_gap_pct.get(d, np.nan) for d in field.drivers], float)
+    shift = seen - field.quali_pace
+    shift -= np.nanmedian(shift)
+    total_sd = np.sqrt(field.pace_sd**2 + session_sd**2)
+    trust = np.where(np.isnan(shift) | (np.abs(shift) > 3 * total_sd), 0.0, (field.pace_sd / total_sd) ** 2)
+    move = trust * np.nan_to_num(shift)
+    return field.with_pace(field.quali_pace + move, field.race_pace + move, field.pace_sd * np.sqrt(1 - trust))
+
+
 def _align(values: np.ndarray, prior: np.ndarray) -> np.ndarray:
     """Practice gaps are relative to whoever was quickest *in that list*. Shift them so the
     listed drivers keep their average pace level: entering two drivers' gaps then says

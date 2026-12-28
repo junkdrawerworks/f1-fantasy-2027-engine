@@ -41,6 +41,7 @@ class HorizonProblem:
     lineup: tuple[str, ...]  # empty before the first race
     bank: float  # with an empty line-up, the whole cost cap
     free_transfers: int
+    departed: int = 0  # drivers you held who are no longer on sale; already counted in ``bank``
     first_race: bool = False  # unlimited transfers in week 0
     discount: float = 0.97  # per week, for uncertainty further out
     budget_value: float = 0.0  # points per $M of team value at the end of the horizon
@@ -246,7 +247,7 @@ def _validate(p: HorizonProblem) -> None:
         raise ValueError(f"Not in the asset list: {', '.join(sorted(unknown))}")
     if p.lineup:
         drivers = sum(p.assets.index(a) < p.n_drivers_pool for a in p.lineup)
-        if (drivers, len(p.lineup) - drivers) != (p.rules.n_drivers, p.rules.n_constructors):
+        if (drivers + p.departed, len(p.lineup) - drivers) != (p.rules.n_drivers, p.rules.n_constructors):
             raise ValueError(
                 f"A team is {p.rules.n_drivers} drivers and {p.rules.n_constructors} constructors, "
                 f"got {drivers} and {len(p.lineup) - drivers}"
