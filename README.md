@@ -42,15 +42,16 @@ pytest
 
 ## Each week
 
-1. **Prices.** Load this round's price list and the last round's scores (see [Real data](#real-data)).
+1. **Prices and results.** Load this round's price list, the last round's scores and the last race's results (see [Real data](#real-data)). The results teach the engine who is quick.
 2. **This weekend.** Enter grid penalties, rain and safety car chances, and FP2/FP3 pace, by hand or fetched from OpenF1.
 3. **Season and chips.** Plan the season to see where each remaining chip is worth most. Redo it every few weeks.
 4. **Transfers.** Compare holding with 1, 2, 3 or more transfers. Each row shows the change in expected points (xP) after the hit, the effect on your budget, and how often it beats holding. If a plan needs a hit, the page says whether it is worth taking.
-5. **Commit.** After you make the moves in the game, commit them here. That saves the new line-up, purchase prices, bank, free transfers and chips, and moves on to the next round. You can undo it on the History page.
+5. **Final Fix, if you play it.** Choose the chip under Commit once qualifying is over. Fetch the grid or type it in, and the page compares every swap you can afford with keeping the chip for later.
+6. **Commit.** After you make the moves in the game, commit them here. That saves the new line-up, purchase prices, bank, free transfers and chips, and moves on to the next round. You can undo it on the History page.
 
 Before the first race, choose **Pick my first team** and the optimizer spends the $100M for you.
 
-The same results are available in a terminal: `python -m engine.cli xp`, `recommend` or `chips`.
+The same results are available in a terminal: `python -m engine.cli xp`, `recommend`, `chips` or `final-fix --boost VER`.
 
 ## Real data
 
@@ -63,14 +64,16 @@ python -m data.ingest init
 | What | How |
 |---|---|
 | Prices and scores | `python -m data.ingest prices --round 5` reads the official game's feed, or `import-prices my.csv`, or upload on the My team page |
+| Results so far | `python -m data.ingest results` gets every finished race from OpenF1. Run it after each one. The first run takes about 20 seconds a race |
 | Pre-season test pace | `python -m data.ingest import-testing my.csv` |
 | Practice pace | `python -m data.ingest practice --location Suzuka --session "Practice 2"`, or the Fetch button on This weekend |
 | Calendar check | `python -m data.ingest schedule` compares `calendar.csv` with FastF1 |
-| Season-long pace, reliability, pit crews | Edit `drivers.csv` and `constructors.csv`. **These matter most, and nothing fills them in for you.** |
+| Starting pace, reliability, pit crews | Edit `drivers.csv` and `constructors.csv` before the season. Results then move them round by round |
+| Mid-season driver changes | Edit `drivers.csv`. `prices` tells you when the game has moved someone |
 
 CSV columns:
 
-- **Prices:** `round, asset_id, price`, and `points` once the round has been run. `price` is what applies *to* that round.
+- **Prices:** `round, asset_id, price`, and `points` once the round has been run. `price` is what applies *to* that round. An optional `team` keeps a driver's scores from an old team out of their new price.
 - **Testing:** `driver_id, session, laps, reference_lap_s, short_run_gap_s, long_run_gap_s`. Gaps are in seconds to the quickest car; the last two can be blank.
 
 Every import is checked first. An error names the column and line, and your old file stays as it was. The full schemas are in `data/schemas.py`.
@@ -79,15 +82,17 @@ Notes on the sources:
 
 - **OpenF1** is free for finished sessions and limited to about 30 requests a minute. Everything is cached as parquet in `data/cache`.
 - **FastF1** gives schedules and results without an account. Since version 3.10 it needs an F1 login for lap times (`F1_USERNAME` and `F1_PASSWORD` in your environment). Without one, practice pace comes from OpenF1.
-- **The official feed** is undocumented and could change without notice. If it does, use the CSV import.
+- **The official feed** is undocumented and could change without notice. `python -m data.ingest check-feed --round 5` says whether it has. A feed that no longer looks right is refused, and the CSV import still works.
 
 ## How it works
 
 ```
 data/        FastF1, OpenF1 and official-feed clients, parquet cache, CSV schemas, mock season
 engine/      rules, scoring, price changes, transfer rules, pipeline, command line
+modeling/    pace, reliability and pit crews, learned from results
 simulator/   Monte Carlo race weekend
 optimizer/   transfer model, season chip plan, recommendations
+backtest/    replays a finished season without looking ahead
 state/       your team, in SQLite
 dashboard/   Streamlit pages
 scripts/     mock data generator, scoring backtest, simulator calibration
@@ -96,11 +101,15 @@ config/      rule changes, without touching code
 
 **Simulator.** Each of 10,000 weekends draws form for every car and driver, runs Q1 to Q3, applies grid penalties, runs the race (and Sprint) with weather, safety cars, retirements and overtakes, draws every pit stop, and scores the result. For each driver and constructor you get xP, variance, the 10th percentile, the average of the worst 10% of weekends, and the chance of scoring below zero. Shorter 290 km races mean slightly fewer retirements.
 
+**Learning from results.** Each race gives two numbers per driver: the gap to the quickest car in qualifying and in race pace. Both allow for the conditions everyone shared, such as a drying track or a safety car. A Kalman filter turns them into a rating for every car and every driver, moving each one by as much as the evidence deserves. Team-mates and drivers who change teams are what tell car and driver apart. Retirements and pit stops update the same way, more cautiously because there are few of them. A forecast for a round only ever uses the rounds before it.
+
 **Transfers.** A mixed-integer program (SciPy's HiGHS solver) plans the next few rounds together. It tracks who you hold, cash at expected future prices, free transfers including the carried one, hits, the 2x Boost and chips. It is solved once per number of transfers, so each row is the best plan for that count.
 
 **Budget against points.** Each extra $M at the end of the plan is valued at what it should buy in the races after it: the engine measures how much better the best team gets with a bigger budget. The *Weight on budget growth* slider scales that, and 0 plays for points alone.
 
 **Is a -10 worth it?** The best plan with a hit is compared with the best plan without one, on points and budget together. You also see the round by which it has paid for itself and how often it comes out ahead.
+
+**Final Fix.** The race is simulated again from the real grid, and qualifying pace carries over into it. The best swap is then weighed against keeping the chip: in each later round you will also see the grid before deciding, so waiting is worth more than any one round's average. Look out for quick cars that start near the back. Places gained score points, and in 2026 the quick cars that started 17th or lower averaged 44 race points, against 18 for those in the top five. That is only nine cases.
 
 **Chips.** Every chip is valued in every remaining round, then rounds are assigned so that the total is highest with one chip per round. The season is replayed with the chips in place to get the final figure.
 
@@ -136,7 +145,7 @@ Where the rules leave room for doubt:
   | Race | 495 of 498 |
 
   The three race misses are all from Monaco, probably a change to the results after the race. F1 doesn't publish validated overtakes, fastest lap or Driver of the Day per race, so for Sprints and races the check is that what's left after everything else is a whole number of zero or more. Repeat it with `python -m scripts.backtest_scoring --rounds 1-5`.
-- **How the price model was checked.** The change depends on average points over the last three rounds per $M of price. That rule was worked out from the official 2026 feed and matches 721 of 755 price changes. Nearly all the misses are duplicate entries for drivers who changed teams mid-season.
+- **How the price model was checked.** The change depends on average points over the last three rounds per $M of price. That rule was worked out from the official 2026 feed and matches 717 of 720 price changes for assets on sale in both rounds. When a driver changes teams, the game sells them as a new asset with its own price, and rounds they sat out don't count towards the average.
 - **Optimizer against brute force.** On small random problems, the tests list every possible sequence of teams and chips and compare the best with the solver's answer.
 - **Simulator against 2026.** Places gained and lost, retirements and overtakes are close to the real season. Repeat it with `python -m scripts.calibrate`.
 
@@ -146,7 +155,7 @@ Where the rules leave room for doubt:
 - The season plan assumes today's pace order holds, with growing uncertainty. It can't foresee upgrades, injuries or driver swaps, so it makes few late transfers and undervalues the Wildcard, whose main use is reacting to surprises.
 - The three-week windows used for the season plan are near-optimal, not proven best for the whole season.
 - Reports disagree on Monaco's 2027 distance. `calendar.csv` uses 260 km for it and 290 km everywhere else.
-- Final Fix is recorded and valued as one swap that counts for that race only.
+- Tyres, fuel and traffic are not taken out of race pace. Practice pace is entered as you see it.
 
 This is an unofficial project, not associated with Formula 1 or the official game.
 
