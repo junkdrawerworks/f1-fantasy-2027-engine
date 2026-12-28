@@ -24,7 +24,7 @@ from modeling.observations import qualifying_gaps, race_gaps
 
 HISTORY_DIR = Path(__file__).parent / "history"
 #: Names OpenF1 has used for teams that are now called something else.
-OLD_NAMES = {"Kick Sauber": "AUD", "RB": "VRB"}
+OLD_NAMES = {"Alfa Romeo": "AUD", "Kick Sauber": "AUD", "AlphaTauri": "VRB", "RB": "VRB"}
 
 
 @dataclass(frozen=True)

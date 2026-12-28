@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import os
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
@@ -30,6 +30,7 @@ import pandas as pd
 from backtest.snapshot import snapshot
 from data.history import HISTORY_DIR, History, load_history
 from engine.pipeline import Engine, Settings
+from engine.rules import Rules
 from engine.transfers import AUTOPILOT, FINAL_FIX, NO_NEGATIVE
 from modeling.ratings import RatingParams
 from optimizer.horizon import WeekPlan
@@ -73,9 +74,18 @@ class View:
     outlook: Outlook
 
 
-def look(history: History, round_: int, *, weeks: int | None, n_sims: int, params: RatingParams | None) -> View:
-    engine = Engine(snapshot(history, round_), ratings=params)
-    settings = Settings(n_sims=n_sims)
+def look(
+    history: History,
+    round_: int,
+    *,
+    weeks: int | None,
+    n_sims: int,
+    params: RatingParams | None,
+    rules: Rules | None = None,
+    seed: int = Settings.seed,
+) -> View:
+    engine = Engine(snapshot(history, round_), rules or Rules(), ratings=params)
+    settings = Settings(n_sims=n_sims, seed=seed)
     return View(engine, engine.outlook(round_, engine.simulate(round_, settings=settings, weeks=weeks), settings))
 
 
@@ -116,9 +126,11 @@ def replay(
     last: int | None = None,
     n_sims: int = 2_000,
     params: RatingParams | None = PARAMS_2025,
-    view: Callable[..., View] = look,
+    rules: Rules | None = None,
+    seed: int = Settings.seed,
 ) -> pd.DataFrame:
-    """Points, hits, chips and budget, round by round, from a fresh $100M team in ``first``."""
+    """Points, hits, chips and budget, round by round, from a fresh $100M team in ``first``.
+    ``rules`` are 2026's unless given; ``seed`` drives the simulations behind the advice."""
     last = last or int(history.rounds["round"].max())
     season = History(history.results, history.stops, history.game, history.rounds[history.rounds["round"] <= last])
     s = strategy.settings
@@ -127,7 +139,7 @@ def replay(
     seats: dict[str, str] = {}  # who each held driver was racing for when bought
     for number in range(first, last + 1):
         weeks = None if strategy.chips else s.horizon
-        now = view(season, number, weeks=weeks, n_sims=n_sims, params=params)
+        now = look(season, number, weeks=weeks, n_sims=n_sims, params=params, rules=rules, seed=seed)
         engine, rules = now.engine, now.engine.rules
         listed = dict(engine.data.drivers[["driver_id", "constructor_id"]].to_numpy(str).tolist())
         team = replace(team, holdings=tuple(_still_on_sale(h, seats, listed) for h in team.holdings))
