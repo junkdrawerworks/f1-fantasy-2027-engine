@@ -146,12 +146,47 @@ Where the rules leave room for doubt:
 
   The three race misses are all from Monaco, probably a change to the results after the race. F1 doesn't publish validated overtakes, fastest lap or Driver of the Day per race, so for Sprints and races the check is that what's left after everything else is a whole number of zero or more. Repeat it with `python -m scripts.backtest_scoring --rounds 1-5`.
 - **How the price model was checked.** The change depends on average points over the last three rounds per $M of price. That rule was worked out from the official 2026 feed and matches 717 of 720 price changes for assets on sale in both rounds. When a driver changes teams, the game sells them as a new asset with its own price, and rounds they sat out don't count towards the average.
+- **Forecasts against 2026.** With settings tuned on 2025 only, and each round forecast from the rounds before it, expected points ranked the drivers (rank correlation 0.62) about as well as their prices did (0.62), and better than their average so far (0.60) or their last three scores (0.55). For constructors it was 0.79 against 0.74 to 0.75. The range meant to hold 80% of scores held 85%.
 - **Optimizer against brute force.** On small random problems, the tests list every possible sequence of teams and chips and compare the best with the solver's answer.
 - **Simulator against 2026.** Places gained and lost, retirements and overtakes are close to the real season. Repeat it with `python -m scripts.calibrate`.
 
+## Would it have worked in 2026?
+
+`backtest` replays the season one deadline at a time. Before each round, the engine sees only what was known then: earlier results and scores, and that round's prices. Its picks are then scored with the official points. Starting pace came from the opening prices.
+
+Points a round, over the whole season and averaged over seven 10-round runs that each began with a fresh team:
+
+| Strategy | Whole season | 10-round runs |
+|---|---|---|
+| Engine, with chips | 250 | not run |
+| Engine | 241 | 223 |
+| Engine, points only (no value on budget) | 229 | 223 |
+| Engine, one race ahead | 230 | 221 |
+| Expect everyone's last three scores again | 238 | 207 |
+| Pick once and hold | 188 | 207 |
+| Average player, before hits and chips | 166 | |
+
+- The engine beat the average player in 22 of 23 rounds. That average includes teams nobody looks after.
+- It beat going by recent scores in 5 of the 7 shorter runs, but only by 3 points a round over the whole season, which is within luck. That rule still uses this optimizer and its prices.
+- Planning several races ahead and valuing budget made no clear difference in the shorter runs. The gain over the whole season may be luck.
+- It almost never found a hit worth taking.
+- Chips added 209 points over the season.
+
+This is one season, and the shorter runs overlap, so it is one sample seen from several sides. The simulator's constants and the price formula were also worked out from 2026, which flatters every strategy here. To repeat it:
+
+```bash
+python -m data.history --season 2026
+```
+
+```bash
+python -m backtest.replay --season 2026 --chips
+```
+
+Add `--windows` for the shorter runs. The first command needs the game's feed to be serving 2026 still.
+
 ## Limits
 
-- The forecasts are only as good as the pace figures you give it. It has not been tested on whether following its advice wins leagues.
+- The forecasts start from the pace figures you give it. It has not been shown that following its advice wins leagues.
 - The season plan assumes today's pace order holds, with growing uncertainty. It can't foresee upgrades, injuries or driver swaps, so it makes few late transfers and undervalues the Wildcard, whose main use is reacting to surprises.
 - The three-week windows used for the season plan are near-optimal, not proven best for the whole season.
 - Reports disagree on Monaco's 2027 distance. `calendar.csv` uses 260 km for it and 290 km everywhere else.
