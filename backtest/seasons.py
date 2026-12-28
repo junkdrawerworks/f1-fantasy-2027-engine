@@ -42,7 +42,7 @@ SEASONS = {
 }
 ENGINE = "engine"
 POLICIES = (ENGINE, "engine, one race ahead", "engine, points only", "last three scores", "pick once and hold")
-SEEDS = (1, 2, 3)
+SEEDS = tuple(range(1, 11))  # cheap drivers are often close to tied, so one run says little
 SAME_EVERY_TIME = {"last three scores"}  # uses no simulation, so one seed says it all
 
 

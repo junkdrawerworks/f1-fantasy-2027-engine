@@ -38,7 +38,7 @@ TEAM_IDS = {**OLD_NAMES, **CONSTRUCTOR_IDS}
 #: The one rulebook, less what the old data cannot show.
 NOT_RECORDED: dict[str, Any] = {"driver_of_the_day": 0, "pit_tiers": (), "pit_fastest_bonus": 0, "pit_record_bonus": 0}
 #: Share of OpenF1's position swaps that the game counted as overtakes in 2026.
-OVERTAKES_COUNTED = 0.6
+OVERTAKES_COUNTED = 0.42
 #: Opening prices of the 2026 game, dearest first.
 DRIVER_LADDER = (
     27.7, 27.4, 27.2, 25.5, 23.2, 22.8, 22.5, 15.1, 12.0, 11.8, 11.6, 10.0, 8.0, 7.4, 7.3, 6.8, 6.5, 6.4, 6.2, 6.2,

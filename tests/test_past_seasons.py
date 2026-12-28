@@ -61,7 +61,7 @@ def scored(api, regulars=None):
 def test_points_follow_the_rulebook():
     swap = ["ME2", "ME1", *CARS[2:]]
     t = scored(FakeApi(race=swap, out=["AM2"], passes={"ME2": 5}, quickest="ME2"))
-    assert t.points["ME2"] == 9 + 25 + 1 + round(5 * 0.6) + 10  # P2 on the grid, won, fastest lap
+    assert t.points["ME2"] == 9 + 25 + 1 + round(5 * 0.42) + 10  # P2 on the grid, won, fastest lap
     assert t.points["ME1"] == 10 + 18 - 1
     assert t.points["AM2"] == -20 and t.points_no_negative["AM2"] == 0
     assert t.race_points["ME1"] == 17
@@ -214,5 +214,5 @@ def test_interval_holds_a_real_edge_and_not_a_missing_one():
 
 def test_runs_have_their_own_files():
     runs = seasons.all_runs(["2023", "2026 official prices"])
-    assert len({r.path for r in runs}) == len(runs) == 2 * (4 * 3 + 1)
+    assert len({r.path for r in runs}) == len(runs) == 2 * (4 * len(seasons.SEEDS) + 1)
     assert Run("2023", "engine, one race ahead", 2).path.name == "2023_engine-one-race-ahead_2.csv"
