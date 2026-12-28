@@ -79,12 +79,13 @@ def rate(
     ratings = start_ratings(field, (params or RatingParams()).for_season(results))
     known = results[results["team"].isin(field.constructors)]
     last = 0
-    for number, rows in known.groupby("round"):
+    for number in sorted(known["round"].astype(int).unique().tolist()):
+        rows = known[known["round"] == number]
         if last:
-            ratings = ratings.ahead(int(number) - last)
-        power = races[int(number)].power_index if races and int(number) in races else 0.0
+            ratings = ratings.ahead(number - last)
+        power = races[number].power_index if races and number in races else 0.0
         ratings, _ = ratings.update(rows.rename(columns={"driver_id": "driver"}), power)
-        last = int(number)
+        last = number
     return ratings.ahead(1)
 
 

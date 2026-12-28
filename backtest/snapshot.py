@@ -41,7 +41,9 @@ def calendar_for(history: History) -> pd.DataFrame:
     rows = []
     for _, race in history.rounds.iterrows():
         circuit = VENUES.get(race["location"], race["location"])
-        notes = known.loc[circuit, list(typical)].to_dict() if circuit in known.index else dict(typical)
+        notes = dict(typical)
+        if circuit in known.index:
+            notes = dict(zip(typical, known.loc[circuit, list(typical)].to_numpy(float).tolist(), strict=True))
         if circuit in EXTRA_LAP_KM:
             notes["lap_km"] = EXTRA_LAP_KM[circuit]
         rows.append(

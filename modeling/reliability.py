@@ -37,7 +37,7 @@ def update_retirements(field: Field, results: pd.DataFrame, *, strength: float =
             continue
         pair = np.flatnonzero(field.team_of == c)
         prior = float(expected[pair].mean())
-        seen, starts = out.loc[team, "sum"], out.loc[team, "count"]
+        seen, starts = out.loc[team, ["sum", "count"]].to_numpy(float)
         factor = (strength * prior + seen) / (strength + starts) / prior if prior > 0 else 1.0
         mech[c] = min(mech[c] * factor, 0.6)
         crash[pair] = np.minimum(crash[pair] * factor, 0.6)

@@ -129,7 +129,7 @@ def replay(
         weeks = None if strategy.chips else s.horizon
         now = view(season, number, weeks=weeks, n_sims=n_sims, params=params)
         engine, rules = now.engine, now.engine.rules
-        listed = engine.data.drivers.set_index("driver_id")["constructor_id"].to_dict()
+        listed = dict(engine.data.drivers[["driver_id", "constructor_id"]].to_numpy(str).tolist())
         team = replace(team, holdings=tuple(_still_on_sale(h, seats, listed) for h in team.holdings))
         outlook = by_form(now, number) if strategy.form else now.outlook
         gone = sum(a not in engine.data.assets for a in team.lineup)
@@ -192,16 +192,16 @@ def _final_fix(engine: Engine, history: History, team: TeamState, week: WeekPlan
     cars = list(engine.data.drivers["driver_id"])
     slot = seen["grid"].reindex(cars).astype(float).fillna(99.0)
     grid = {d: int(k) for d, k in zip(cars, slot.rank(method="first"), strict=True)}
-    gaps = seen["quali_gap_pct"].reindex(cars).dropna().to_dict()
+    known = seen["quali_gap_pct"].reindex(cars).dropna()
+    gaps = dict(zip(map(str, known.index), known.to_numpy(float).tolist(), strict=True))
     locked = replace(team, holdings=tuple(replace(team.holdings[0], asset_id=a) for a in week.lineup), bank=week.bank)
     fix = engine.final_fix(locked, week.boost, Overrides(known_grid=grid, quali_gap_pct=gaps), Settings(n_sims=2_000))
     if not fix.swaps or fix.swaps[0].gain <= 0:
         return None, 0.0
     best = fix.swaps[0]
     times = 2 if best.out == week.boost else 1
-    return (best.out, best.into), times * float(
-        actual.loc[best.into, "race_points"] - actual.loc[best.out, "race_points"]
-    )
+    out, into = actual["race_points"].reindex([best.out, best.into]).to_numpy(float)
+    return (best.out, best.into), times * float(into - out)
 
 
 def average_player(history: History, first: int = 1, last: int | None = None) -> pd.Series:
