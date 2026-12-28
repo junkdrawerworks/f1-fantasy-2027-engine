@@ -43,6 +43,7 @@ SEASONS = {
 ENGINE = "engine"
 POLICIES = (ENGINE, "engine, one race ahead", "engine, points only", "last three scores", "pick once and hold")
 SEEDS = tuple(range(1, 11))  # cheap drivers are often close to tied, so one run says little
+ONE_PICK = {"pick once and hold"}  # a season is one decision, so its rounds give no range
 SAME_EVERY_TIME = {"last three scores"}  # uses no simulation, so one seed says it all
 
 
@@ -174,6 +175,10 @@ def pool() -> ProcessPoolExecutor:
 # ------------------------------------------------------------------------------- the report
 
 
+def read_runs(files: list[Path]) -> pd.DataFrame:
+    return pd.concat([pd.read_csv(f, dtype={"season": str}) for f in files], ignore_index=True)
+
+
 def lead_by_round(runs: pd.DataFrame, rival: str) -> pd.DataFrame:
     """The engine's points less ``rival``'s, round by round, averaged over seeds first."""
     mean = runs.groupby(["season", "round", "policy"])["points"].mean().unstack()
@@ -209,9 +214,10 @@ def report(runs: pd.DataFrame) -> str:
             if lead.empty:
                 continue
             lo, hi = interval(lead)
+            span = "one pick a season" if rival in ONE_PICK else f"{lo:+.1f} to {hi:+.1f}"
             by = ", ".join(f"{str(k)[:4]} {v:+.1f}" for k, v in lead.groupby("season")["lead"].mean().items())
             won = (lead["lead"] > 0).mean()
-            lines.append(f"  {rival:<24} {lead['lead'].mean():+6.1f} ({lo:+.1f} to {hi:+.1f})  {won:.0%}  {by}")
+            lines.append(f"  {rival:<24} {lead['lead'].mean():+6.1f} ({span})  {won:.0%}  {by}")
         lines.append("")
     return "\n".join(lines)
 
@@ -239,12 +245,16 @@ def main() -> None:
             if args.check:
                 return
             todo = [r for r in all_runs(seasons) if not r.path.exists()]
-            for i, done in enumerate(as_completed([workers.submit(play, r, args.sims) for r in todo]), 1):
-                print(f"{i}/{len(todo)} {done.result().stem}", flush=True)
+            jobs = {workers.submit(play, r, args.sims): r for r in todo}
+            for i, done in enumerate(as_completed(jobs), 1):
+                error = done.exception()
+                print(f"{i}/{len(todo)} {jobs[done].path.stem}{f' FAILED: {error!r}' if error else ''}", flush=True)
+            if any(done.exception() for done in jobs):
+                raise SystemExit("Some runs failed (see above), so there is no table: it would leave them out.")
     files = sorted(RUNS_DIR.glob("*.csv"))
     if not files:
         raise SystemExit("No finished runs yet")
-    print(report(pd.concat([pd.read_csv(f) for f in files], ignore_index=True)))
+    print(report(read_runs(files)))
 
 
 if __name__ == "__main__":

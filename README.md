@@ -92,7 +92,7 @@ engine/      rules, scoring, price changes, transfer rules, pipeline, command li
 modeling/    pace, reliability and pit crews, learned from results
 simulator/   Monte Carlo race weekend
 optimizer/   transfer model, season chip plan, recommendations
-backtest/    replays a finished season without looking ahead
+backtest/    replays finished seasons without looking ahead
 state/       your team, in SQLite
 dashboard/   Streamlit pages
 scripts/     mock data generator, scoring backtest, simulator calibration
@@ -172,7 +172,7 @@ Points a round, over the whole season and averaged over seven 10-round runs that
 - It almost never found a hit worth taking.
 - Chips added 209 points over the season.
 
-This is one season, and the shorter runs overlap, so it is one sample seen from several sides. The simulator's constants and the price formula were also worked out from 2026, which flatters every strategy here. To repeat it:
+This is one season, and the shorter runs overlap, so it is one sample seen from several sides. The next section tries three more. The simulator's constants and the price formula were also worked out from 2026, which flatters every strategy here. To repeat it:
 
 ```bash
 python -m data.history --season 2026
@@ -183,6 +183,49 @@ python -m backtest.replay --season 2026 --chips
 ```
 
 Add `--windows` for the shorter runs. The first command needs the game's feed to be serving 2026 still.
+
+## Does it hold up in other seasons?
+
+2026 helped shape this engine, so `backtest.seasons` also plays 2023, 2024 and 2025. The results are real. **The prices are not**: nobody seems to have kept the official ones, so each season opens on 2026's price ladder, ordered by the season before, and then moves by the engine's price formula. All of it is scored under 2026's rules, without pit stops and Driver of the Day, which weren't recorded.
+
+Points a round over the whole season, without chips, averaged over 10 runs with different random draws:
+
+| Strategy | 2023 | 2024 | 2025 | 2026, official prices |
+|---|---|---|---|---|
+| Engine | 252 | 234 | 205 | 238 |
+| Engine, points only | 252 | 229 | 204 | 236 |
+| Engine, one race ahead | 253 | 224 | 202 | 229 |
+| Expect everyone's last three scores again | 246 | 211 | 196 | 238 |
+| Pick once and hold | 140 | 151 | 206 | 195 |
+
+The engine's lead in points a round, with a 95% range that allows for luck from round to round:
+
+| Against | 2023 to 2025 | With 2026 |
+|---|---|---|
+| Last three scores | +12 (+1 to +23) | +9 (-1 to +20) |
+| Engine, one race ahead | +4 (-1 to +8) | +5 (0 to +10) |
+| Engine, points only | +2 (-2 to +5) | +2 (-3 to +6) |
+
+- **Against recent scores it is probably better, not certainly.** It led in 2023, 2024 and 2025 and drew level in 2026. The range only just clears zero, and doesn't with 2026 included.
+- **Planning ahead and valuing budget have not been shown to help.** They lean the right way and don't appear to hurt, so they stay on by default.
+- **"Pick once and hold" is close to a lottery.** It is one decision a season, so it gets no range. In 2023, the two runs in ten that began with Verstappen averaged 191 and 202 a round, and the others 120 to 138.
+- **The forecasts are modest.** From round 4 on, expected points ranked the drivers better than their last three scores did in all four seasons (rank correlation 0.49 to 0.63, against 0.42 to 0.57), and about as well as price did in three of them. The range meant to hold 80% of scores held 84% to 92%, so it is a little too wide.
+
+**Can it see the future?** Before any run, everything from a round onwards is replaced with nonsense, and the advice for that round has to come out identical. It did in all 20 rounds tried, five a season, among them first and last races, Sprints and changes of driver. One small peek remains for every strategy: races that were later cancelled are missing from the calendar from the start.
+
+**What this can't tell you.** Four seasons is a small sample, and the ranges cover luck within them, not how different 2027 may be. Rating settings were tuned on earlier seasons only, except that 2023 has none before it and uses 2024 and 2025. The simulator's constants come from 2026, and 2025 was used while the engine was being built.
+
+To repeat it (the downloads take about 15 minutes a season, the runs two to three hours):
+
+```bash
+python -m backtest.past_seasons --seasons 2023 2024 2025
+```
+
+```bash
+python -m backtest.seasons
+```
+
+You can stop the second command and start it again. `--check` only looks for leaks, and `--report` prints the tables from the runs that have finished.
 
 ## Limits
 

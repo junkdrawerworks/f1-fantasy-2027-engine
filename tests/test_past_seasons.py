@@ -1,6 +1,7 @@
 """Seasons with invented prices: the right points, prices that only look back, and no leaks."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -8,11 +9,13 @@ import pytest
 
 from backtest import seasons
 from backtest.past_seasons import DRIVER_LADDER, TEAM_LADDER, opening_prices, price_season, rules_for, score_round
-from backtest.replay import replay
+from backtest.replay import _fewest_swaps, replay
 from backtest.seasons import Run, advice, interval, lead_by_round, report, rounds_to_check, scramble
 from data.history import History
+from engine.pipeline import Settings
 from engine.rules import Rules
 from modeling.ratings import RatingParams
+from optimizer.milp import Infeasible
 
 NAMES = {"MER": "Mercedes", "FER": "Ferrari", "MCL": "McLaren", "RBR": "Red Bull Racing", "VRB": "AlphaTauri",
          "ALP": "Alpine", "AUD": "Alfa Romeo", "HAA": "Haas F1 Team", "WIL": "Williams", "AMR": "Aston Martin"}  # fmt: skip
@@ -189,6 +192,21 @@ def test_a_season_plays_through_a_missing_driver(season):
     assert len(table) == 4 and np.isfinite(table["points"]).all()
 
 
+def test_holding_sells_a_second_driver_only_when_the_gap_is_unaffordable():
+    tried = []
+
+    class Engine:
+        def recommend(self, outlook, team, settings):
+            tried.append(settings.max_transfers)
+            if settings.max_transfers < 2:
+                raise Infeasible("too dear")
+            return "a team"
+
+    outlook = SimpleNamespace(rules=Rules())
+    assert _fewest_swaps(Engine(), outlook, None, Settings(), 1) == "a team" and tried == [1, 2]
+    assert _fewest_swaps(Engine(), outlook, None, Settings(), 3) == "a team" and tried == [1, 2, 3]
+
+
 # ------------------------------------------------------------------------------ report
 
 
@@ -210,6 +228,17 @@ def test_interval_holds_a_real_edge_and_not_a_missing_one():
     lo, hi = interval(lead_by_round(fake_runs(0), "last three scores"))
     assert lo < 1 and hi > -1 and hi - lo < 8
     assert "2023 +" in report(fake_runs(20))
+
+
+def test_saved_runs_read_back_and_report(tmp_path):
+    runs = fake_runs(20).replace({"season": {"2024": "2026 official prices"}})
+    files = []
+    for season_, rows_ in runs.groupby("season"):
+        files.append(tmp_path / f"{season_}.csv")
+        rows_.to_csv(files[-1], index=False)
+    text = report(seasons.read_runs(files))
+    assert text == report(runs)
+    assert "2023-2025" in text and "one pick a season" in text
 
 
 def test_runs_have_their_own_files():

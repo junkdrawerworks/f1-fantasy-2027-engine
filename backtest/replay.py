@@ -34,6 +34,8 @@ from engine.rules import Rules
 from engine.transfers import AUTOPILOT, FINAL_FIX, NO_NEGATIVE
 from modeling.ratings import RatingParams
 from optimizer.horizon import WeekPlan
+from optimizer.milp import Infeasible
+from optimizer.recommend import Recommendation
 from optimizer.season import Outlook
 from simulator.field import Overrides
 from state.team import Holding, TeamState, apply_transfers
@@ -147,9 +149,10 @@ def replay(
         gone = sum(a not in engine.data.assets for a in team.lineup)
         most = 4 if strategy.hits else team.free_transfers
         plan = engine.chip_schedule(outlook, team) if strategy.chips else None
-        rec = engine.recommend(
-            outlook, team, replace(s, max_transfers=gone if strategy.hold else max(most, gone)), schedule=plan
-        )
+        if strategy.hold:
+            rec = _fewest_swaps(engine, outlook, team, s, gone)
+        else:
+            rec = engine.recommend(outlook, team, replace(s, max_transfers=max(most, gone)), schedule=plan)
         week = rec.best.plan.weeks[0]
         played = next((c for c in rec.chips if c.play_now), None) if strategy.chips else None
         if played:
@@ -188,6 +191,15 @@ def replay(
         team = after
         seats = {a: listed[a] for a in team.lineup if a in listed}
     return pd.DataFrame(rows)
+
+
+def _fewest_swaps(engine: Engine, outlook: Outlook, team: TeamState, settings: Settings, gone: int) -> Recommendation:
+    """Replace only who has left. If nobody affordable is on sale, sell one more to pay for it."""
+    squad = outlook.rules.n_drivers + outlook.rules.n_constructors
+    for most in range(gone, squad):
+        with contextlib.suppress(Infeasible):
+            return engine.recommend(outlook, team, replace(settings, max_transfers=most))
+    return engine.recommend(outlook, team, replace(settings, max_transfers=squad))
 
 
 def _still_on_sale(held: Holding, seats: dict[str, str], listed: dict[str, str]) -> Holding:
